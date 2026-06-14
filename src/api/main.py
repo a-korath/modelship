@@ -2,6 +2,7 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from prometheus_fastapi_instrumentator import Instrumentator
 
 from src.api.models.ml_model import load_model
 from src.api.routes import api_keys, health, model_info, predict
@@ -19,6 +20,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="ModelShip", lifespan=lifespan)
+instrumentator = Instrumentator()
+instrumentator.instrument(app).expose(app)
 
 app.include_router(health.router)
 app.include_router(predict.router)
