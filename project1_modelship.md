@@ -14,6 +14,22 @@
 
 ---
 
+## Pre-handoff checklist
+
+Before every handoff, run this to avoid Docker disk exhaustion (hit 88 GB on 2026-06-14):
+
+```bash
+docker system df                          # check current usage
+docker builder prune -f                   # clear build cache (safe, largest offender)
+docker container prune -f                 # remove stopped containers
+docker image rm modelship-modelship-api:latest modelship:latest 2>/dev/null || true
+docker volume rm minikube 2>/dev/null || true   # 26 GB K8s state, re-provisions on next minikube start
+```
+
+Do NOT delete the MLflow volume — it holds the model registry SQLite DB and 268MB artifact.
+
+---
+
 ## What this project is
 
 ModelShip is an end-to-end ML deployment platform that takes a trained machine learning model and ships it to production through an automated, secure, monitored pipeline. It's a mini-SageMaker built from scratch. The goal is to demonstrate deep expertise in MLOps, AI infrastructure, model lifecycle management, and production engineering — targeting ML Platform Engineer, MLOps Engineer, and AI Infrastructure roles for the 2027 new grad market.
@@ -176,7 +192,7 @@ Status legend: ✅ done · 🟡 in progress · ⏸ deferred · ⬜ not started
 - 5+ unit tests
 - **Checkpoint met:** `docker-compose up` → `curl localhost:8000/predict` returns a real prediction
 
-### Week 2: CI/CD pipeline ⏸ (deferred — resuming Wed 2026-06-11)
+### Week 2: CI/CD pipeline ✅
 - GitHub Actions: `ruff` → `pytest` → docker build → push to registry
 - Image tagging with git SHA
 - Makefile: `make build/test/run/push`
@@ -192,12 +208,13 @@ Status legend: ✅ done · 🟡 in progress · ⏸ deferred · ⬜ not started
 - `promote_model.py` script (alias swap, not stage transition)
 - **Checkpoint met:** Register new version → swap `@Production` alias → live API picks it up (currently via pod restart; zero-downtime hot reload is a Week 6/7 stretch)
 
-### Week 4: Cloud deployment 🟡 (local-only)
+### Week 4: Cloud deployment 🟡 (in progress — GKE)
 - K8s manifests: Deployment, Service, Ingress, ConfigMap, PVC, HPA
-- Running on **minikube** with hostpath-provisioner
+- Running on **minikube** with hostpath-provisioner (local)
 - Readiness/liveness probes wired up
-- **Not done yet:** EKS/GKE deploy, GitHub Actions auto-deploy on merge to main, public URL
-- **Revised checkpoint:** API reachable via `minikube tunnel`, manifests are cloud-portable. Public-URL checkpoint moves to Fri 2026-06-13.
+- **Plan:** GKE Standard, single e2-small node (~$15-20/mo, within $300 free credit). Model swapped to `mrm8488/bert-tiny-finetuned-sst-2-english` (~17MB) to fit free-tier constraints. MLflow artifacts moved to GCS bucket.
+- **Steps remaining:** GCP project setup → Artifact Registry → GKE cluster → GCS for MLflow → push image → deploy manifests → public IP
+- **Checkpoint:** API reachable at a public URL, K8s manifests running on GKE Standard.
 
 ### Week 5: Auth + security ⬜ (next — Wed 2026-06-11)
 - JWT auth middleware (HS256 to start; consider RS256 if asymmetric keys add value)
@@ -221,6 +238,7 @@ Status legend: ✅ done · 🟡 in progress · ⏸ deferred · ⬜ not started
 - Locust scripts with realistic traffic patterns (steady-state, ramp, spike)
 - Measure: max RPS, p50/p95/p99 latency, breaking point, error rate at breaking point
 - Optimize: response caching, request batching (dynamic batching with `asyncio.Queue`), tune HPA targets, gunicorn worker count
+- **Quantization (stretch):** INT8 dynamic quantization via `torch.quantization.quantize_dynamic` — same model, ~4x smaller at runtime, good interview story for Week 7 optimization
 - Re-test after each optimization, keep a changelog
 - Cost estimate: $/1000 predictions at steady load
 - **Checkpoint:** Load test report with before/after numbers and one clearly-attributable win

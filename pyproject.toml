@@ -18,7 +18,6 @@ dependencies = [
 
     # Monitoring
     "prometheus-client>=0.20",
-    "prometheus-fastapi-instrumentator>=0.20",
 ]
 
 [project.optional-dependencies]

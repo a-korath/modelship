@@ -1,0 +1,29 @@
+groups:
+  - name: modelship
+    rules:
+      - alert: HighP95Latency
+        expr: histogram_quantile(0.95, rate(prediction_latency_seconds_bucket[5m])) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "p95 inference latency above 500ms"
+          description: "p95 latency is {{ $value | humanizeDuration }} (threshold: 500ms)"
+
+      - alert: APIDown
+        expr: up{job="modelship-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "ModelShip API is unreachable"
+          description: "Prometheus cannot scrape modelship-api. Target has been down for > 1m."
+
+      - alert: NoPredictions
+        expr: rate(predictions_total[5m]) == 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "No predictions in the last 10 minutes"
+          description: "predictions_total rate has been zero for 10m — API may be receiving no traffic or is silently failing."

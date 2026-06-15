@@ -8,7 +8,7 @@ from src.api.models.schemas import PredictResult
 
 logger = logging.getLogger(__name__)
 
-MODEL_NAME = "distilbert-base-uncased-finetuned-sst-2-english"
+MODEL_NAME = "sentiment-classifier"
 MODEL_ALIAS = "Production"
 
 _classifier = None

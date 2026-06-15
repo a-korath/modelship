@@ -32,8 +32,9 @@ def register_model(model_name: str, model_path: str, tracking_uri: str) -> None:
 
 
 if __name__ == "__main__":
-    MODEL_NAME = "distilbert-base-uncased-finetuned-sst-2-english"
-    MODEL_PATH = "distilbert-base-uncased-finetuned-sst-2-english"
-    MLFLOW_TRACKING_URI = os.getenv("MLFLOW_TRACKING_URI", "sqlite:////mlflow/mlflow.db")
-    
-    register_model(MODEL_NAME, MODEL_PATH, MLFLOW_TRACKING_URI) 
+    import sys
+    MODEL_NAME = sys.argv[1] if len(sys.argv) > 1 else "sentiment-classifier"
+    MODEL_PATH = sys.argv[2] if len(sys.argv) > 2 else "mrm8488/bert-tiny-finetuned-sst-2-english"
+    MLFLOW_TRACKING_URI = os.getenv("MLFLOW_TRACKING_URI", "http://localhost:5001")
+
+    register_model(MODEL_NAME, MODEL_PATH, MLFLOW_TRACKING_URI)

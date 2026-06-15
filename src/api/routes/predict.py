@@ -25,6 +25,8 @@ def run_predict(request: PredictRequest) -> PredictResponse:
         raise HTTPException(status_code=503, detail="Model not loaded")
     start_time = time.time()
     results = predict(request.text)
+    for r in results:
+        r.label = r.label.upper()
     REQUEST_COUNT.labels(label=results[0].label).inc()
     REQUEST_LATENCY.observe(time.time() - start_time)
     MODEL_VERSION_INFO.labels(version=loaded_version() or "unknown").set(1)
