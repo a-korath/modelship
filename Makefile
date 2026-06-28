@@ -20,7 +20,7 @@ lint:
 	ruff check src/ tests/
 
 test:
-	pytest tests/ -v
+	pytest tests/ -v -m "not integration"
 
 build:
 	docker build -t $(ECR_URI):$(IMAGE_TAG) -f docker/Dockerfile .

@@ -17,7 +17,10 @@ def register_model(model_name: str, model_path: str, tracking_uri: str) -> None:
     mlflow.set_experiment("Default")
     pipe = pipeline("sentiment-analysis", model=model_path)
     with tempfile.TemporaryDirectory() as tmpdir:
-        mlflow.transformers.save_model(pipe, tmpdir)
+        mlflow.transformers.save_model(
+            pipe, tmpdir,
+            pip_requirements=["transformers", "torch"],
+        )
         
         with mlflow.start_run():
             mlflow.log_artifacts(tmpdir, artifact_path=model_name)
@@ -34,7 +37,9 @@ def register_model(model_name: str, model_path: str, tracking_uri: str) -> None:
 if __name__ == "__main__":
     import sys
     MODEL_NAME = sys.argv[1] if len(sys.argv) > 1 else "sentiment-classifier"
-    MODEL_PATH = sys.argv[2] if len(sys.argv) > 2 else "mrm8488/bert-tiny-finetuned-sst-2-english"
+    MODEL_PATH = (
+        sys.argv[2] if len(sys.argv) > 2 else "philschmid/tiny-bert-sst2-distilled"
+    )
     MLFLOW_TRACKING_URI = os.getenv("MLFLOW_TRACKING_URI", "http://localhost:5001")
 
     register_model(MODEL_NAME, MODEL_PATH, MLFLOW_TRACKING_URI)

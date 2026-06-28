@@ -26,7 +26,6 @@ ml = [
     "mlflow[server]>=2.13",
     "transformers>=4.40",
     "torch>=2.3",
-    "torchvision>=0.18",
 ]
 test = [
     "pytest>=8",

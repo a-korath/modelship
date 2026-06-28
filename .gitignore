@@ -51,3 +51,6 @@ logs/
 
 # Handoff documents — session-specific, not for repo
 handoffs/
+
+# Folder visualizations — scratch, not for repo
+_visual.html

@@ -5,11 +5,11 @@
 **Completed:** Weeks 1, 3, 4 (API + Docker, MLflow registry, K8s deployment on minikube)
 **Next up:** Week 5 — Auth + Security
 **Deferred:** Week 2 (CI/CD pipeline) — pushed after Week 5 once auth boundary exists to test against
-**Not yet done:** Public cloud deployment (still local minikube), CI/CD, monitoring, load testing, polish
+**Not yet done:** Cloud deploy demonstration (record spin-up + teardown, then tear down — no standing instance), CI/CD, monitoring, load testing, polish
 
 **Quick reality check on the doc:**
 - Tech stack lists "K3s locally" — actual setup is **minikube** with the hostpath-provisioner storage class
-- Week 4 checkpoint says "API live at public URL" — this hasn't happened; API is reachable via `minikube tunnel`/port-forward only
+- Week 4 originally targeted "API live at public URL" — that's no longer the goal. The target is a *demonstrated* cloud deploy (recorded spin-up + teardown), not a standing URL. Today the API runs on local minikube via `minikube tunnel`/port-forward.
 - Week 2's deferral means the current dev loop is `make build && kubectl rollout restart` — no automated image push, no green-pipeline gate
 
 ---
@@ -45,7 +45,7 @@ This is the **depth** project in a T-shaped portfolio strategy. It goes deep on 
 | Model tracking | MLflow (`mlflow[server]`, NOT `mlflow-skinny`) | Industry standard for experiment tracking and model registry. Self-hosted. |
 | Containerization | Docker (multi-stage builds) | Non-negotiable for infra roles. Multi-stage builds demonstrate optimization awareness. |
 | Local orchestration | **minikube** (hostpath-provisioner) | Single-VM K8s, runs the same manifests EKS/GKE would. Used K3s in original plan; switched to minikube for better Docker desktop integration. |
-| Production orchestration | EKS or GKE free tier (planned) | Managed K8s for public deployment |
+| Production orchestration | EKS or GKE free tier (planned) | Managed K8s — for the one-time recorded cloud deploy + on-demand ephemeral interview demos, not standing infra |
 | CI/CD | GitHub Actions (deferred to post–Week 5) | Free for public repos, YAML-based, visible to interviewers |
 | Monitoring | Prometheus + Grafana | Industry standard. Prometheus scrapes metrics, Grafana visualizes. |
 | Load testing | Locust | Python-native, clean HTML reports for README |
@@ -108,14 +108,16 @@ Client Request (REST/gRPC)
 
 **CI/CD Pipeline (GitHub Actions — Week 2, deferred):**
 ```
-git push → trigger →
+git push → CI (every push):
   1. Lint (ruff)
   2. Test (pytest)
   3. Build Docker image (multi-stage)
   4. Push to container registry (tag = git SHA)
-  5. Deploy to K8s (rolling update via kubectl set image)
-  6. Smoke test against live endpoint
-  7. Annotate Grafana deployment marker
+
+make deploy → CD (on demand — recorded deploy or ephemeral interview demo):
+  5. Stand the full stack up on a real cluster (kubectl apply / Helm)
+  6. Smoke test against the freshly-deployed endpoint
+  7. Annotate Grafana deployment marker → then `make teardown`
 ```
 
 ## Repo structure
@@ -212,9 +214,9 @@ Status legend: ✅ done · 🟡 in progress · ⏸ deferred · ⬜ not started
 - K8s manifests: Deployment, Service, Ingress, ConfigMap, PVC, HPA
 - Running on **minikube** with hostpath-provisioner (local)
 - Readiness/liveness probes wired up
-- **Plan:** GKE Standard, single e2-small node (~$15-20/mo, within $300 free credit). Model swapped to `mrm8488/bert-tiny-finetuned-sst-2-english` (~17MB) to fit free-tier constraints. MLflow artifacts moved to GCS bucket.
-- **Steps remaining:** GCP project setup → Artifact Registry → GKE cluster → GCS for MLflow → push image → deploy manifests → public IP
-- **Checkpoint:** API reachable at a public URL, K8s manifests running on GKE Standard.
+- **Plan:** GKE Standard, single e2-small node (within $300 free credit). Stand up **for the demo, not to keep running.** Model swapped to `philschmid/tiny-bert-sst2-distilled` (tiny SST-2) to fit free-tier constraints (the earlier `mrm8488/bert-tiny-finetuned-sst-2-english` now 401s on HuggingFace — gated/private). MLflow artifacts moved to GCS bucket.
+- **Steps remaining:** GCP project setup → Artifact Registry → GKE cluster → GCS for MLflow → push image → deploy manifests → reach the live endpoint → **record 2–3 min spin-up + teardown clip** → tear the instance down
+- **Definition of done:** A real deploy to GKE happened and is *recorded* (spin-up → working endpoint → teardown), the manifests/IaC are committed, and the live instance is torn down. The signal is the reproducible deploy + the clip + the README — **not** a standing URL. Re-deploy an ephemeral instance on demand for interviews that want to click a live demo, then tear it down.
 
 ### Week 5: Auth + security ⬜ (next — Wed 2026-06-11)
 - JWT auth middleware (HS256 to start; consider RS256 if asymmetric keys add value)
@@ -232,7 +234,7 @@ Status legend: ✅ done · 🟡 in progress · ⏸ deferred · ⬜ not started
 - Model metrics: prediction distribution, confidence histogram, drift signal (PSI or KL vs reference window)
 - Grafana dashboards: API performance, model health, cost estimates
 - Alert rules: latency p95 > 500ms for 5min, error rate > 5%, drift detected
-- **Checkpoint:** Live dashboard with real-time metrics; a triggered alert lands somewhere visible (Slack webhook or Discord)
+- **Checkpoint:** During a deploy, a live dashboard shows real-time metrics and a triggered alert lands somewhere visible (Slack webhook or Discord) — captured in the demo clip; no standing dashboard to babysit
 
 ### Week 7: Load testing + optimization ⬜ (weekend 2026-06-15)
 - Locust scripts with realistic traffic patterns (steady-state, ramp, spike)
@@ -245,8 +247,9 @@ Status legend: ✅ done · 🟡 in progress · ⏸ deferred · ⬜ not started
 
 ### Week 8: README + demo + blog ⬜ (Mon 2026-06-16)
 - README: architecture diagram, design decisions, tradeoffs, scale considerations, "what I'd improve"
-- One-command quick start (`docker-compose up` should genuinely work)
-- 2–3 min Loom demo
+- One-command quick start (`docker-compose up`) **and** one-command cloud deploy + teardown (`make deploy` / `make teardown`) a stranger can reproduce
+- 2–3 min Loom demo (product walkthrough)
+- Recorded cloud deploy + teardown clip, embedded/linked — the proof the IaC really stands up a real cluster (produced in Week 4)
 - Blog post on **one** interesting problem (top candidate: the MLflow artifact saga)
 - CI badges, license, contribution guide
 - **Checkpoint:** A stranger is impressed within 30 seconds of opening the repo
@@ -296,6 +299,48 @@ Each decision below has a "what I'd say in an interview" framing.
 ### Alias-based model promotion over stages
 - **Why:** MLflow deprecated `stages=["Production"]` in 2.9. Aliases (`@Production`, `@Staging`) are the supported path and give us multiple concurrent labels (e.g. `@Canary` alongside `@Production`).
 - **Tradeoff:** Older tutorials still use stages — I've had to learn to translate. Migration cost is real if you have automation depending on stage transitions.
+
+### Demonstrated-once deployment over always-on hosting
+- **Why:** ModelShip is infrastructure, not a consumer product. A live URL only I use is an empty admin panel — near-zero added credibility against real monthly spend, maintenance rot, and an exposed attack surface. The reproducible deploy is the signal; a persistent deployment is not.
+- **What this means:** Deployability is fully built and kept (Helm/IaC, CI/CD, one-command `make deploy`/`make teardown`) and **demonstrated once** with a recorded spin-up + teardown on a real cluster. After the demo the live instance is torn down. For interviews that want a clickable demo, stand up an ephemeral instance on demand, then tear it down.
+- **Tradeoff:** No always-available click-through URL by default — mitigated by the recorded clip + on-demand ephemeral stand-up.
+- **What I'd say in an interview:** "I proved it deploys to a real cluster and recorded it, then tore it down. Keeping a single-user service running is just cost and attack surface with no added signal — the IaC and the recording are the proof."
+
+## Recruiter-facing demo UI — open decisions
+
+An **ephemeral** demo UI that proves the project in 30 seconds *when stood up* — for an interview that wants to click a live demo, stand it up on demand, then tear it down. No standing public URL to babysit; the always-available signal is the recorded deploy+teardown clip, the committed IaC, and the README. Decisions below are deferred — captured here so they're not lost. Revisit when Week 4 (GKE) lands and before Week 8 polish.
+
+**Locked in:**
+- **No login gate** — friction kills the 30s window. API stays secured; the demo page mints a short-lived demo JWT server-side per session (rate-limited, scoped to `/predict`). Full auth code/tests visible in the repo for interviewers.
+- **No separate frontend repo** — UI served from FastAPI as static files (or a small bundled SPA behind the same Ingress). One URL, one deploy.
+- **Design system** — generated via the [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) skill rather than hand-rolling component decisions.
+
+**Must-have demo elements (decide layout/styling later):**
+1. Live `/predict` playground — text input → sentiment + confidence + **latency-ms badge** (latency number is the hook; makes the infra visible)
+2. Embedded Grafana panels — read-only public dashboard or `<iframe>` via Grafana public-dashboard feature. RPS, p95 latency, prediction distribution
+3. Model card strip — pulls `/model/info` live (name, version, alias, load timestamp). Proves the registry works end-to-end
+4. Architecture diagram — one clean SVG, not a wall of boxes
+5. GitHub link + 2–3 min Loom demo embedded above the fold (not just linked in README)
+
+**Strong-signal additions (pick based on time remaining):**
+6. "Rate limit me" button — fires 150 requests, shows 429s kicking in at 100. Makes the auth/rate-limit story tangible
+7. Canary toggle — pick `@Production` vs `@Staging`, see prediction diff. Sells the alias-based promotion story (depends on Week 7 stretch)
+8. Cost counter — "$/1000 predictions at current load" pulled from a Prometheus recording rule
+9. Drift demo button — pre-canned shifted-distribution payload that trips the PSI alert; show the alert firing in Grafana. Best storytelling artifact in the project
+10. Two-version A/B route (`/predict?version=v1` vs `v2`) with Prometheus labels — sets up the canary interview answer
+
+**Project-level wins to consider alongside the UI:**
+- **Read-only Grafana** — exposed only while an instance is stood up (e.g. `grafana.<domain>/d/...`); otherwise the dashboard JSON is committed and the live view is captured in the deploy clip + screenshots. A recruiter clicking a live dashboard during an on-demand demo is rare and memorable
+- **"Last demonstrated deploy" panel** — last deploy SHA + model version + link to the deploy/teardown clip. Static, cheap, looks production — no uptime to babysit
+- **Cost discipline section in README** — GCP spend vs $300 credit with screenshot, and the teardown that keeps idle cost at ~$0. Shows cost reasoning
+- **Redis rate limiter** before load testing (Week 7) — current in-memory token bucket breaks at >1 replica and load testing will expose it
+
+**Anti-patterns to avoid:**
+- Don't build a login UI for the demo page (friction)
+- Don't recreate Swagger — `/docs` already exists, just link it
+- Don't hide the infra behind a "pretty" frontend — the metrics and rate-limiting *are* the demo
+
+---
 
 ## What this project proves in interviews
 
