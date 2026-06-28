@@ -3,4 +3,4 @@ kind: ConfigMap
 metadata:
   name: modelship-config
 data:
-  MLFLOW_TRACKING_URI: "http://localhost:5000"
+  MLFLOW_TRACKING_URI: "http://mlflow.mlflow.svc.cluster.local:5000"

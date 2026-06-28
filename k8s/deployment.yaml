@@ -22,10 +22,10 @@ spec:
     spec:
       containers:
         - name: modelship-api
-          image: modelship:latest
+          image: us-central1-docker.pkg.dev/modelship-ak-prod/modelship/api:e6b18e9
           ports:
             - containerPort: 8000
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
 
           
           env:
@@ -38,8 +38,9 @@ spec:
             httpGet:
               path: /readyz
               port: 8000
-            failureThreshold: 60
+            failureThreshold: 120
             periodSeconds: 10
+            initialDelaySeconds: 30
           livenessProbe:
             httpGet:
               path: /healthz
@@ -53,11 +54,11 @@ spec:
             periodSeconds: 15
           resources:
             requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
               cpu: "500m"
               memory: "1Gi"
-            limits:
-              cpu: "2"
-              memory: "2Gi"
       
 
 

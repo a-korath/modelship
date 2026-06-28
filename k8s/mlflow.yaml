@@ -55,9 +55,14 @@ spec:
             - "--backend-store-uri=sqlite:////mlflow/db/mlflow.db"
             - "--artifacts-destination=gs://modelship-ak-prod-mlflow-artifacts"
             - "--serve-artifacts"
+            - "--workers=1"
+            - "--allowed-hosts=*"
           env:
             - name: MLFLOW_HOST
               value: "0.0.0.0"
+            - name: MLFLOW_ALLOWED_HOSTS
+              # ponytail: wildcard for demo; restrict to svc DNS names if security matters
+              value: "*"
           ports:
             - containerPort: 5000
           volumeMounts:
