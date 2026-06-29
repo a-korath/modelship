@@ -4,8 +4,13 @@ metadata:
   name: modelship-ingress
   annotations:
     nginx.ingress.kubernetes.io/rewrite-target: /
+    cert-manager.io/cluster-issuer: letsencrypt-prod
 spec:
   ingressClassName: nginx
+  tls:
+  - hosts:
+    - modelship.arjunkorath.com
+    secretName: modelship-tls
   rules:
   - host: modelship.arjunkorath.com
     http:
