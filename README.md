@@ -1,3 +1,5 @@
+<div align="center">
+
 # ModelShip
 
 **A mini-SageMaker built from scratch — ship a trained model to production through a secure, observable, self-hosted MLOps pipeline.**
@@ -8,20 +10,23 @@
 ![Kubernetes](https://img.shields.io/badge/Kubernetes-GKE-326ce5)
 ![MLflow](https://img.shields.io/badge/MLflow-registry-0194e2)
 
+[What it does](#what-it-does) • [Architecture](#architecture) • [Design decisions](#design-decisions) • [API](#api) • [Getting started](#getting-started)
+
+<img src="docs/demo.gif" alt="Live HTTPS inference against the deployed API" width="760">
+
+</div>
+
 ModelShip takes an off-the-shelf model and does everything a real platform team does *around* it: a versioned model registry, an authenticated inference API, TLS, autoscaling, metrics, and alerts — running on managed Kubernetes, reproducible from manifests. The model is intentionally boring (a HuggingFace DistilBERT sentiment classifier); every joule of effort goes into the infrastructure.
 
-<!-- TODO: drop demo.gif here once recorded -->
-<p align="center"><img src="docs/demo.gif" alt="Live HTTPS inference against the deployed API" width="760"></p>
-
 > [!NOTE]
-> The live endpoint is an **ephemeral demo** — the GKE cluster is spun up to prove the deploy, then torn down (`make teardown`) to stay at zero standing cost. The deployment is fully reproducible from the manifests in [`k8s/`](k8s/).
+> The live endpoint is an **ephemeral demo** — the GKE cluster is spun up to prove the deploy, then torn down to stay at zero standing cost. The deployment is fully reproducible from the manifests in [`k8s/`](k8s/).
 
 ## What it does
 
 - **Authenticated inference API** — FastAPI with Bearer API keys, role-based admin endpoints, token-bucket rate limiting, and strict Pydantic input validation.
 - **Model registry** — self-hosted MLflow tracking server; models are versioned, registered, and loaded by name at startup. The model artifact lives in object storage (GCS), not baked into the image.
 - **Production Kubernetes** — runs on GKE behind an nginx ingress with automatic TLS (Let's Encrypt via cert-manager), a horizontal pod autoscaler, and a config/secret split.
-- **Observability** — Prometheus scrapes request/latency metrics off `/metrics`; Grafana dashboards for API performance and model health; alert rules for error-rate and latency SLOs.
+- **Observability** — Prometheus scrapes request/latency metrics off `/metrics`; Grafana dashboards for API performance and model health; alert rules for latency, uptime, and traffic SLOs.
 - **CI** — GitHub Actions runs ruff + pytest on every push and builds/pushes the image via OIDC (no long-lived cloud keys).
 
 ## Architecture
@@ -148,5 +153,4 @@ k8s/              GKE manifests — deployment, service, ingress, HPA, cluster-i
 monitoring/       Prometheus config, alert rules, Grafana dashboards & provisioning
 docker/           Multi-stage Dockerfiles (API, MLflow, dev)
 tests/            Pytest suite (unit + integration markers)
-handoffs/         Session-by-session build log and decision history
 ```
