@@ -7,8 +7,9 @@ on:
     branches: [main]
 
 env:
-  AWS_REGION: us-east-1
-  ECR_REPOSITORY: modelship
+  GCP_PROJECT_ID: modelship-ak-prod
+  GCP_REGION: us-central1
+  ARTIFACT_REPO: modelship
 
 permissions:
   id-token: write   # required for OIDC token request
@@ -50,35 +51,44 @@ jobs:
         run: pytest tests/ -v -m "not integration"
 
   build-and-push:
-    name: Build & Push to ECR
+    name: Build & Push to Artifact Registry
     runs-on: ubuntu-latest
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    env:
+      IMAGE: ${{ env.GCP_REGION }}-docker.pkg.dev/${{ env.GCP_PROJECT_ID }}/${{ env.ARTIFACT_REPO }}/api
     steps:
       - uses: actions/checkout@v4
 
-      - name: Configure AWS credentials (OIDC)
-        uses: aws-actions/configure-aws-credentials@v4
+      # 7-char tag, matching k8s/deployment.yaml (e.g. e6b18e9)
+      - name: Set image tag
+        run: echo "IMAGE_TAG=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: docker build -t "$IMAGE:$IMAGE_TAG" -f docker/Dockerfile .
+
+      # Gate: until WIF is set up (repo variable empty), build only and skip push.
+      - name: Authenticate to GCP (OIDC)
+        if: vars.GCP_WIF_PROVIDER != ''
+        uses: google-github-actions/auth@v2
         with:
-          role-to-assume: arn:aws:iam::573979277529:role/modelship-github-actions
-          aws-region: ${{ env.AWS_REGION }}
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
 
-      - name: Login to ECR
-        id: login-ecr
-        uses: aws-actions/amazon-ecr-login@v2
+      - name: Set up gcloud
+        if: vars.GCP_WIF_PROVIDER != ''
+        uses: google-github-actions/setup-gcloud@v2
 
-      - name: Build and push
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          IMAGE_TAG: ${{ github.sha }}
+      - name: Configure Docker for Artifact Registry
+        if: vars.GCP_WIF_PROVIDER != ''
+        run: gcloud auth configure-docker ${{ env.GCP_REGION }}-docker.pkg.dev --quiet
+
+      - name: Push
+        if: vars.GCP_WIF_PROVIDER != ''
         run: |
-          docker build \
-            -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG \
-            -f docker/Dockerfile .
-          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+          docker push "$IMAGE:$IMAGE_TAG"
+          echo "Image pushed → $IMAGE:$IMAGE_TAG"
 
-      - name: Output image URI
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          IMAGE_TAG: ${{ github.sha }}
-        run: echo "Image pushed → $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+      - name: Skip push (WIF not configured)
+        if: vars.GCP_WIF_PROVIDER == ''
+        run: echo "vars.GCP_WIF_PROVIDER is empty — built $IMAGE:$IMAGE_TAG, skipped auth and push."

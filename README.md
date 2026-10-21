@@ -27,7 +27,7 @@ ModelShip takes an off-the-shelf model and does everything a real platform team 
 - **Model registry** — self-hosted MLflow tracking server; models are versioned, registered, and loaded by name at startup. The model artifact lives in object storage (GCS), not baked into the image.
 - **Production Kubernetes** — runs on GKE behind an nginx ingress with automatic TLS (Let's Encrypt via cert-manager), a horizontal pod autoscaler, and a config/secret split.
 - **Observability** — Prometheus scrapes request/latency metrics off `/metrics`; Grafana dashboards for API performance and model health; alert rules for latency, uptime, and traffic SLOs.
-- **CI** — GitHub Actions runs ruff + pytest on every push and builds/pushes the image via OIDC (no long-lived cloud keys).
+- **CI** — GitHub Actions runs ruff + pytest on every push and builds and pushes the image to GCP Artifact Registry via Workload Identity Federation (OIDC, no long-lived keys).
 
 ## Architecture
 
@@ -103,7 +103,7 @@ curl -X POST https://modelship.arjunkorath.com/predict \
 | TLS / DNS | Let's Encrypt (HTTP-01) · Cloudflare |
 | Observability | Prometheus + Grafana |
 | Auth | Custom middleware — Bearer API keys, RBAC, token-bucket rate limiting |
-| CI | GitHub Actions — ruff + pytest, OIDC image push |
+| CI | GitHub Actions — ruff + pytest, Artifact Registry push via Workload Identity Federation |
 | Tooling | Docker (multi-stage), Makefile, Ruff, Pytest |
 
 ## Getting started
@@ -116,7 +116,7 @@ make build        # build the API image
 docker compose up # API + MLflow + Prometheus + Grafana
 ```
 
-API on `:8000` (`/docs` for the OpenAPI UI), MLflow on `:5000`, Grafana on `:3000`.
+API on `:8000` (`/docs` for the OpenAPI UI), MLflow on `:5001`, Grafana on `:3000`.
 </details>
 
 <details>

@@ -1,8 +1,8 @@
-AWS_REGION    := us-east-1
-AWS_ACCOUNT   := 573979277529
-ECR_REPO      := modelship
-IMAGE_TAG     := $(shell git rev-parse --short HEAD)
-ECR_URI       := $(AWS_ACCOUNT).dkr.ecr.$(AWS_REGION).amazonaws.com/$(ECR_REPO)
+REGISTRY      := us-central1-docker.pkg.dev
+PROJECT       := modelship-ak-prod
+REPO          := modelship
+IMAGE_TAG     := $(shell git rev-parse --short=7 HEAD)
+IMAGE_URI     := $(REGISTRY)/$(PROJECT)/$(REPO)/api
 
 .PHONY: help lint test build run push deploy
 
@@ -13,8 +13,8 @@ help:
 	@echo "  test    Run pytest"
 	@echo "  build   Build Docker image (tag: git SHA)"
 	@echo "  run     Start full stack via docker-compose"
-	@echo "  push    Build and push image to ECR"
-	@echo "  deploy  Rolling update on EKS (requires kubectl context)"
+	@echo "  push    Build and push image to Artifact Registry"
+	@echo "  deploy  Rolling update on GKE (requires kubectl context)"
 
 lint:
 	ruff check src/ tests/
@@ -23,18 +23,17 @@ test:
 	pytest tests/ -v -m "not integration"
 
 build:
-	docker build -t $(ECR_URI):$(IMAGE_TAG) -f docker/Dockerfile .
+	docker build -t $(IMAGE_URI):$(IMAGE_TAG) -f docker/Dockerfile .
 
 run:
 	docker-compose up
 
 push: build
-	aws ecr get-login-password --region $(AWS_REGION) | \
-		docker login --username AWS --password-stdin $(AWS_ACCOUNT).dkr.ecr.$(AWS_REGION).amazonaws.com
-	docker push $(ECR_URI):$(IMAGE_TAG)
-	@echo "Pushed → $(ECR_URI):$(IMAGE_TAG)"
+	gcloud auth configure-docker $(REGISTRY) --quiet
+	docker push $(IMAGE_URI):$(IMAGE_TAG)
+	@echo "Pushed → $(IMAGE_URI):$(IMAGE_TAG)"
 
 deploy:
-	kubectl set image deployment/modelship-deployment \
-		modelship-api=$(ECR_URI):$(IMAGE_TAG)
-	kubectl rollout status deployment/modelship-deployment
+	kubectl set image deployment/modelship-api \
+		modelship-api=$(IMAGE_URI):$(IMAGE_TAG)
+	kubectl rollout status deployment/modelship-api
