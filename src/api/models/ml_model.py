@@ -53,19 +53,6 @@ def load_model() -> None:
         raise
 
 
-def reload_if_changed() -> None:
-    global _loaded_version
-    client = _get_client()
-    try:
-        mv = client.get_model_version_by_alias(MODEL_NAME, MODEL_ALIAS)
-        latest_version = mv.version
-        if _loaded_version != latest_version:
-            logger.info("New model version detected: %s. Reloading model...", latest_version)  # noqa: E501
-            load_model()
-    except Exception:
-        logger.exception("Error checking for model updates")
-
-
 def is_loaded() -> bool:
     return _classifier is not None
 

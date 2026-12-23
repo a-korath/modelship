@@ -54,3 +54,7 @@ handoffs/
 
 # Folder visualizations — scratch, not for repo
 _visual.html
+
+# local-only: agent skills and personal plan
+.claude/skills/
+project1_modelship.md
